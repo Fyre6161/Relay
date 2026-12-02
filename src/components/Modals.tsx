@@ -1,6 +1,20 @@
 import React, { useState } from 'react';
 import { Check, Copy, X } from 'lucide-react';
 import { BLUEPRINT_LIMITS, DataMode, Project } from '../types/workspace';
+import { toChannelSlug } from '../utils/chatCommands';
+
+function formatActionError(err: unknown, fallback: string): string {
+  if (!(err instanceof Error) || !err.message) return fallback;
+  try {
+    const parsed = JSON.parse(err.message) as { error?: unknown; path?: unknown };
+    if (parsed && typeof parsed.error === 'string' && parsed.error.trim()) {
+      return parsed.error;
+    }
+  } catch {
+    // Plain error message
+  }
+  return err.message;
+}
 
 interface NewProjectModalProps {
   open: boolean;
@@ -31,7 +45,7 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
       setDescription('');
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not create project.');
+      setError(formatActionError(err, 'Could not create project.'));
     } finally {
       setSubmitting(false);
     }
@@ -123,17 +137,26 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
 
 interface NewChannelModalProps {
   open: boolean;
+  existingChannelNames?: string[];
   onClose: () => void;
   onCreate: (name: string, topic: string) => Promise<void>;
 }
 
-export function NewChannelModal({ open, onClose, onCreate }: NewChannelModalProps) {
+export function NewChannelModal({
+  open,
+  existingChannelNames = [],
+  onClose,
+  onCreate,
+}: NewChannelModalProps) {
   const [name, setName] = useState('');
   const [topic, setTopic] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   if (!open) return null;
+
+  const hasAlphanumeric = /[a-z0-9]/i.test(name);
+  const previewSlug = hasAlphanumeric ? toChannelSlug(name) : '';
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -142,15 +165,24 @@ export function NewChannelModal({ open, onClose, onCreate }: NewChannelModalProp
       setError('Channel name is required.');
       return;
     }
+    if (!hasAlphanumeric) {
+      setError('Use at least one letter or number for the channel name.');
+      return;
+    }
+    const slug = toChannelSlug(name);
+    if (existingChannelNames.includes(slug)) {
+      setError(`Channel #${slug} already exists in this project.`);
+      return;
+    }
     setError('');
     setSubmitting(true);
     try {
-      await onCreate(name.trim(), topic.trim());
+      await onCreate(slug, topic.trim());
       setName('');
       setTopic('');
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not create channel.');
+      setError(formatActionError(err, 'Could not create channel.'));
     } finally {
       setSubmitting(false);
     }
@@ -195,6 +227,11 @@ export function NewChannelModal({ open, onClose, onCreate }: NewChannelModalProp
               placeholder="e.g. design-crit"
               className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
             />
+            {previewSlug && (
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Channel URL slug: <span className="font-mono">#{previewSlug}</span>
+              </p>
+            )}
           </div>
 
           <div className="space-y-1.5">
@@ -406,7 +443,7 @@ export function JoinProjectModal({
       setCode('');
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not join project.');
+      setError(formatActionError(err, 'Could not join project.'));
     } finally {
       setSubmitting(false);
     }

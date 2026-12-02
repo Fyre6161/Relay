@@ -3,7 +3,6 @@ import {
   doc,
   getDoc,
   onSnapshot,
-  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -109,23 +108,23 @@ export function subscribeProjectChannels(
   onChannels: (channels: Channel[]) => void,
 ): Unsubscribe {
   const path = `projects/${projectId}/channels`;
-  const q = query(collection(db, path), where('projectId', '==', projectId), orderBy('createdAt', 'asc'));
+  const q = query(collection(db, path), where('projectId', '==', projectId));
   return onSnapshot(
     q,
     (snap) => {
-      onChannels(
-        snap.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: String(data.id ?? d.id),
-            projectId: String(data.projectId ?? projectId),
-            name: String(data.name ?? 'general'),
-            topic: String(data.topic ?? ''),
-            createdBy: String(data.createdBy ?? ''),
-            createdAtMs: tsToMs(data.createdAt),
-          };
-        }),
-      );
+      const list: Channel[] = snap.docs.map((d) => {
+        const data = d.data();
+        return {
+          id: String(data.id ?? d.id),
+          projectId: String(data.projectId ?? projectId),
+          name: String(data.name ?? 'general'),
+          topic: String(data.topic ?? ''),
+          createdBy: String(data.createdBy ?? ''),
+          createdAtMs: tsToMs(data.createdAt),
+        };
+      });
+      list.sort((a, b) => a.createdAtMs - b.createdAtMs);
+      onChannels(list);
     },
     (err) => handleFirestoreError(err, OperationType.LIST, path),
   );
@@ -164,34 +163,34 @@ export function subscribeProjectMessages(
   onMessages: (messages: Message[]) => void,
 ): Unsubscribe {
   const path = `projects/${projectId}/messages`;
-  const q = query(collection(db, path), where('projectId', '==', projectId), orderBy('createdAt', 'asc'));
+  const q = query(collection(db, path), where('projectId', '==', projectId));
   return onSnapshot(
     q,
     (snap) => {
-      onMessages(
-        snap.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: String(data.id ?? d.id),
-            projectId: String(data.projectId ?? projectId),
-            channelId: String(data.channelId ?? ''),
-            authorId: String(data.authorId ?? ''),
-            authorName: String(data.authorName ?? 'Friend'),
-            authorPhoto: String(data.authorPhoto ?? ''),
-            kind: (data.kind as Message['kind']) ?? 'chat',
-            body: String(data.body ?? ''),
-            linkedTaskId: String(data.linkedTaskId ?? ''),
-            pollQuestion: String(data.pollQuestion ?? ''),
-            pollOptions: Array.isArray(data.pollOptions) ? data.pollOptions.map(String) : [],
-            pollVotes: (data.pollVotes as Record<string, number>) ?? {},
-            reactions: (data.reactions as Record<string, string[]>) ?? {},
-            isPinned: Boolean(data.isPinned),
-            replyCount: typeof data.replyCount === 'number' ? data.replyCount : 0,
-            createdAtMs: tsToMs(data.createdAt),
-            updatedAtMs: tsToMs(data.updatedAt),
-          };
-        }),
-      );
+      const list: Message[] = snap.docs.map((d) => {
+        const data = d.data();
+        return {
+          id: String(data.id ?? d.id),
+          projectId: String(data.projectId ?? projectId),
+          channelId: String(data.channelId ?? ''),
+          authorId: String(data.authorId ?? ''),
+          authorName: String(data.authorName ?? 'Friend'),
+          authorPhoto: String(data.authorPhoto ?? ''),
+          kind: (data.kind as Message['kind']) ?? 'chat',
+          body: String(data.body ?? ''),
+          linkedTaskId: String(data.linkedTaskId ?? ''),
+          pollQuestion: String(data.pollQuestion ?? ''),
+          pollOptions: Array.isArray(data.pollOptions) ? data.pollOptions.map(String) : [],
+          pollVotes: (data.pollVotes as Record<string, number>) ?? {},
+          reactions: (data.reactions as Record<string, string[]>) ?? {},
+          isPinned: Boolean(data.isPinned),
+          replyCount: typeof data.replyCount === 'number' ? data.replyCount : 0,
+          createdAtMs: tsToMs(data.createdAt),
+          updatedAtMs: tsToMs(data.updatedAt),
+        };
+      });
+      list.sort((a, b) => a.createdAtMs - b.createdAtMs);
+      onMessages(list);
     },
     (err) => handleFirestoreError(err, OperationType.LIST, path),
   );
@@ -203,25 +202,25 @@ export function subscribeMessageReplies(
   onReplies: (replies: Reply[]) => void,
 ): Unsubscribe {
   const path = `projects/${projectId}/messages/${messageId}/replies`;
-  const q = query(collection(db, path), where('projectId', '==', projectId), orderBy('createdAt', 'asc'));
+  const q = query(collection(db, path), where('projectId', '==', projectId));
   return onSnapshot(
     q,
     (snap) => {
-      onReplies(
-        snap.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: String(data.id ?? d.id),
-            projectId: String(data.projectId ?? projectId),
-            messageId: String(data.messageId ?? messageId),
-            authorId: String(data.authorId ?? ''),
-            authorName: String(data.authorName ?? 'Friend'),
-            authorPhoto: String(data.authorPhoto ?? ''),
-            body: String(data.body ?? ''),
-            createdAtMs: tsToMs(data.createdAt),
-          };
-        }),
-      );
+      const list: Reply[] = snap.docs.map((d) => {
+        const data = d.data();
+        return {
+          id: String(data.id ?? d.id),
+          projectId: String(data.projectId ?? projectId),
+          messageId: String(data.messageId ?? messageId),
+          authorId: String(data.authorId ?? ''),
+          authorName: String(data.authorName ?? 'Friend'),
+          authorPhoto: String(data.authorPhoto ?? ''),
+          body: String(data.body ?? ''),
+          createdAtMs: tsToMs(data.createdAt),
+        };
+      });
+      list.sort((a, b) => a.createdAtMs - b.createdAtMs);
+      onReplies(list);
     },
     (err) => handleFirestoreError(err, OperationType.LIST, path),
   );
@@ -232,28 +231,28 @@ export function subscribeProjectTasks(
   onTasks: (tasks: TaskItem[]) => void,
 ): Unsubscribe {
   const path = `projects/${projectId}/tasks`;
-  const q = query(collection(db, path), where('projectId', '==', projectId), orderBy('createdAt', 'desc'));
+  const q = query(collection(db, path), where('projectId', '==', projectId));
   return onSnapshot(
     q,
     (snap) => {
-      onTasks(
-        snap.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: String(data.id ?? d.id),
-            projectId: String(data.projectId ?? projectId),
-            title: String(data.title ?? ''),
-            status: (data.status as TaskStatus) ?? 'todo',
-            priority: (data.priority as TaskPriority) ?? 'medium',
-            assigneeId: String(data.assigneeId ?? ''),
-            assigneeName: String(data.assigneeName ?? 'Unassigned'),
-            sourceMessageId: String(data.sourceMessageId ?? ''),
-            createdBy: String(data.createdBy ?? ''),
-            createdAtMs: tsToMs(data.createdAt),
-            updatedAtMs: tsToMs(data.updatedAt),
-          };
-        }),
-      );
+      const list: TaskItem[] = snap.docs.map((d) => {
+        const data = d.data();
+        return {
+          id: String(data.id ?? d.id),
+          projectId: String(data.projectId ?? projectId),
+          title: String(data.title ?? ''),
+          status: (data.status as TaskStatus) ?? 'todo',
+          priority: (data.priority as TaskPriority) ?? 'medium',
+          assigneeId: String(data.assigneeId ?? ''),
+          assigneeName: String(data.assigneeName ?? 'Unassigned'),
+          sourceMessageId: String(data.sourceMessageId ?? ''),
+          createdBy: String(data.createdBy ?? ''),
+          createdAtMs: tsToMs(data.createdAt),
+          updatedAtMs: tsToMs(data.updatedAt),
+        };
+      });
+      list.sort((a, b) => b.createdAtMs - a.createdAtMs);
+      onTasks(list);
     },
     (err) => handleFirestoreError(err, OperationType.LIST, path),
   );
@@ -264,27 +263,27 @@ export function subscribeProjectDecisions(
   onDecisions: (decisions: DecisionItem[]) => void,
 ): Unsubscribe {
   const path = `projects/${projectId}/decisions`;
-  const q = query(collection(db, path), where('projectId', '==', projectId), orderBy('createdAt', 'desc'));
+  const q = query(collection(db, path), where('projectId', '==', projectId));
   return onSnapshot(
     q,
     (snap) => {
-      onDecisions(
-        snap.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: String(data.id ?? d.id),
-            projectId: String(data.projectId ?? projectId),
-            summary: String(data.summary ?? ''),
-            context: String(data.context ?? ''),
-            authorId: String(data.authorId ?? ''),
-            authorName: String(data.authorName ?? 'Friend'),
-            sourceMessageId: String(data.sourceMessageId ?? ''),
-            status: data.status === 'superseded' ? 'superseded' : 'active',
-            createdAtMs: tsToMs(data.createdAt),
-            updatedAtMs: tsToMs(data.updatedAt),
-          };
-        }),
-      );
+      const list: DecisionItem[] = snap.docs.map((d) => {
+        const data = d.data();
+        return {
+          id: String(data.id ?? d.id),
+          projectId: String(data.projectId ?? projectId),
+          summary: String(data.summary ?? ''),
+          context: String(data.context ?? ''),
+          authorId: String(data.authorId ?? ''),
+          authorName: String(data.authorName ?? 'Friend'),
+          sourceMessageId: String(data.sourceMessageId ?? ''),
+          status: data.status === 'superseded' ? 'superseded' : 'active',
+          createdAtMs: tsToMs(data.createdAt),
+          updatedAtMs: tsToMs(data.updatedAt),
+        };
+      });
+      list.sort((a, b) => b.createdAtMs - a.createdAtMs);
+      onDecisions(list);
     },
     (err) => handleFirestoreError(err, OperationType.LIST, path),
   );

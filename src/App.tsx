@@ -149,10 +149,20 @@ function WorkspaceApp() {
         };
         setCloudUser(identity);
         setMode('cloud');
+        setActiveProjectId('');
+        setActiveChannelId('');
+        setActiveThreadId(null);
         void syncUserProfileToFirestore(identity);
       } else {
         setCloudUser(null);
         setMode('sandbox');
+        setCloudProjects([]);
+        setCloudChannels([]);
+        setCloudMembers([]);
+        setCloudMessages([]);
+        setCloudReplies([]);
+        setCloudTasks([]);
+        setCloudDecisions([]);
       }
     });
     return () => unsub();
@@ -171,20 +181,35 @@ function WorkspaceApp() {
     return () => unsub();
   }, [mode, cloudUser]);
 
+  const activeCloudProjectId = useMemo(
+    () =>
+      mode === 'cloud' && cloudUser && cloudProjects.some((p) => p.id === activeProjectId)
+        ? activeProjectId
+        : '',
+    [mode, cloudUser, cloudProjects, activeProjectId],
+  );
+
   // Subscribe to active project subcollections in cloud mode
   useEffect(() => {
-    if (mode !== 'cloud' || !cloudUser || !activeProjectId) return;
-    const unsubCh = subscribeProjectChannels(activeProjectId, (list) => {
+    if (!activeCloudProjectId) {
+      setCloudChannels([]);
+      setCloudMembers([]);
+      setCloudMessages([]);
+      setCloudTasks([]);
+      setCloudDecisions([]);
+      return;
+    }
+    const unsubCh = subscribeProjectChannels(activeCloudProjectId, (list) => {
       setCloudChannels(list);
       setActiveChannelId((prev) => {
         if (prev && list.some((c) => c.id === prev)) return prev;
         return list[0]?.id ?? '';
       });
     });
-    const unsubMem = subscribeProjectMembers(activeProjectId, setCloudMembers);
-    const unsubMsg = subscribeProjectMessages(activeProjectId, setCloudMessages);
-    const unsubTasks = subscribeProjectTasks(activeProjectId, setCloudTasks);
-    const unsubDec = subscribeProjectDecisions(activeProjectId, setCloudDecisions);
+    const unsubMem = subscribeProjectMembers(activeCloudProjectId, setCloudMembers);
+    const unsubMsg = subscribeProjectMessages(activeCloudProjectId, setCloudMessages);
+    const unsubTasks = subscribeProjectTasks(activeCloudProjectId, setCloudTasks);
+    const unsubDec = subscribeProjectDecisions(activeCloudProjectId, setCloudDecisions);
     return () => {
       unsubCh();
       unsubMem();
@@ -192,17 +217,17 @@ function WorkspaceApp() {
       unsubTasks();
       unsubDec();
     };
-  }, [mode, cloudUser, activeProjectId]);
+  }, [activeCloudProjectId]);
 
   // Subscribe to active thread replies in cloud mode
   useEffect(() => {
-    if (mode !== 'cloud' || !cloudUser || !activeProjectId || !activeThreadId) {
+    if (!activeCloudProjectId || !activeThreadId) {
       setCloudReplies([]);
       return;
     }
-    const unsub = subscribeMessageReplies(activeProjectId, activeThreadId, setCloudReplies);
+    const unsub = subscribeMessageReplies(activeCloudProjectId, activeThreadId, setCloudReplies);
     return () => unsub();
-  }, [mode, cloudUser, activeProjectId, activeThreadId]);
+  }, [activeCloudProjectId, activeThreadId]);
 
   // Derived active dataset (Cloud vs Sandbox)
   const currentUser: UserIdentity =
@@ -332,7 +357,9 @@ function WorkspaceApp() {
   }
 
   async function handleCreateChannel(name: string, topic: string) {
-    if (!resolvedProjectId) return;
+    if (!resolvedProjectId) {
+      throw new Error('Create or select a project before adding a channel.');
+    }
     if (mode === 'cloud' && cloudUser) {
       const chId = await cloudCreateChannel(cloudUser, resolvedProjectId, name, topic);
       setActiveChannelId(chId);
@@ -363,9 +390,18 @@ function WorkspaceApp() {
           setActiveTab('chat');
           setActiveThreadId(null);
         }}
-        onOpenNewProject={() => setShowNewProject(true)}
-        onOpenJoinProject={() => setShowJoinProject(true)}
-        onOpenNewChannel={() => setShowNewChannel(true)}
+        onOpenNewProject={() => {
+          setMobileMenuOpen(false);
+          setShowNewProject(true);
+        }}
+        onOpenJoinProject={() => {
+          setMobileMenuOpen(false);
+          setShowJoinProject(true);
+        }}
+        onOpenNewChannel={() => {
+          setMobileMenuOpen(false);
+          setShowNewChannel(true);
+        }}
         onSwitchToCloud={() => void handleSignInCloud()}
         onSwitchToSandbox={() => void handleSignOutSandbox()}
         onResetSandbox={handleResetSandbox}
@@ -713,6 +749,7 @@ function WorkspaceApp() {
       />
       <NewChannelModal
         open={showNewChannel}
+        existingChannelNames={channels.map((c) => c.name)}
         onClose={() => setShowNewChannel(false)}
         onCreate={handleCreateChannel}
       />
