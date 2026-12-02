@@ -1,0 +1,6 @@
+{
+  "name": "Relay — Project Chat & Collaboration",
+  "description": "High-signal project chat, threads, inline tasks, decisions, and polls for friends collaborating on personal projects.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
